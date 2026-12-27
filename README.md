@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+﻿# Брза Географија
 
-## Getting Started
+Phase 1 foundation for a Macedonian geography party game.
 
-First, run the development server:
+## Development
 
-```bash
+```sh
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Verification
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```sh
+npm run lint
+npx tsc --noEmit
+npm run build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Structure
 
-## Learn More
+- `src/app`: server-rendered landing page, metadata and `/create`, `/join`, `/solo` placeholders.
+- `src/components/home`: play menu, rules and deterministic decorative alphabet.
+- `src/components/layout`: navigation and shared mode placeholder.
+- `src/components/settings`: audio preferences and provider.
+- `src/components/ui`: accessible native dialog with focus restoration and keyboard containment.
+- `src/hooks`: hydration-safe persistent browser preferences, with a session fallback when storage is blocked.
+- `src/lib`: safe storage and lazy Web Audio management.
+- `src/constants`: Macedonian alphabet, storage keys and nickname validation.
 
-To learn more about Next.js, take a look at the following resources:
+The interface uses system fonts with Macedonian Cyrillic coverage and requires no remote font downloads. Animation respects reduced-motion preferences. Nicknames accept 2–20 letters, numbers, spaces, hyphens or underscores and are trimmed before navigation.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Both audio preferences default to enabled. Interface clicks use short original procedural cues. The audio manager exposes future letter, countdown, round-completion and victory cues. No music asset is bundled and no music is currently playing. A future integration can supply an authorized asset with `setMusicSource` and invoke `startMusic` from a user gesture; its returned boolean indicates actual playback success.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Game modes, rooms, timers, scoring, Supabase and OpenAI integration are deliberately deferred. Multiplayer scoring is documented in the rules; solo scoring remains undecided.
