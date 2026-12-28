@@ -14,7 +14,7 @@ export function Dialog({ open, onClose, title, children }: { open: boolean; onCl
     document.body.style.overflow = "hidden";
     return () => { dialog.close(); document.body.style.overflow = overflow; previous?.focus(); };
   }, [open]);
-  return <dialog ref={ref} className="dialog" aria-labelledby={titleId} onCancel={onClose} onKeyDown={event => {
+  return <dialog ref={ref} className="dialog" aria-labelledby={titleId} onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={event => {
     if (event.key !== "Tab") return;
     const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]');
     const first = controls[0];

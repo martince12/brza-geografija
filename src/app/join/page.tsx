@@ -1,3 +1,3 @@
-import { ModePlaceholder } from "@/components/layout/mode-placeholder";
+﻿import { EntryForm } from "@/features/lobby/entry-form";
 export const metadata = { title: "Приклучи се на игра | Брза Географија" };
-export default function JoinPage() { return <ModePlaceholder title="Приклучи се на игра" description="Тука ќе внесеш код од пријател за да се приклучиш на неговата игра." />; }
+export default function JoinPage() { return <EntryForm mode="join" />; }

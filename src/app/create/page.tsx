@@ -1,3 +1,3 @@
-import { ModePlaceholder } from "@/components/layout/mode-placeholder";
+﻿import { EntryForm } from "@/features/lobby/entry-form";
 export const metadata = { title: "Креирај игра | Брза Географија" };
-export default function CreatePage() { return <ModePlaceholder title="Креирај игра" description="Тука ќе создадеш соба и ќе ја поканиш својата екипа на игра." />; }
+export default function CreatePage() { return <EntryForm mode="create" />; }
