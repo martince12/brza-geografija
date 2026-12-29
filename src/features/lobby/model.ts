@@ -1,6 +1,6 @@
-﻿export type GameConfig = { rounds: number; duration: number; mode: "stop" | "timed"; maxPlayers: number; categories: string[] };
-export type Room = { id: string; code: string; host_id: string | null; status: "waiting" | "playing" | "closed"; rounds_count: number; round_duration: number; game_mode: "stop" | "timed"; max_players: number; created_at: string; updated_at: string };
-export type Player = { id: string; room_id: string; user_id: string; nickname: string; joined_at: string };
+export type GameConfig = { rounds: number; duration: number; mode: "stop" | "timed"; maxPlayers: number; categories: string[] };
+export type Room = { id: string; code: string; host_id: string | null; status: "waiting" | "playing" | "completed" | "closed"; game_phase: "waiting" | "roulette" | "active" | "intermission" | "completed"; current_round: number; next_transition_at: string | null; rounds_count: number; round_duration: number; game_mode: "stop" | "timed"; max_players: number; created_at: string; updated_at: string };
+export type Player = { id: string; room_id: string; user_id: string; nickname: string; is_ready: boolean; joined_at: string };
 export type Category = { id: string; room_id: string; name: string; display_order: number; created_at: string };
 export type LobbySnapshot = { room: Room; players: Player[]; categories: Category[] };
 export const DEFAULT_CATEGORIES = ["Држава", "Град", "Планина", "Река", "Животно", "Растение", "Лично име", "Предмет"];
