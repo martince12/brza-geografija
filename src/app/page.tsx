@@ -2,6 +2,7 @@ import { FloatingLetters } from "@/components/home/floating-letters";
 import { PlayMenu } from "@/components/home/play-menu";
 import { Navbar } from "@/components/layout/navbar";
 import { Globe2, Zap } from "lucide-react";
+import { CompletedGames } from "@/features/game/completed-games";
 
 export default function Home() {
   return <div className="home-shell">
@@ -17,6 +18,7 @@ export default function Home() {
         <p className="hero-description">Собери ја екипата. Размрдај го знаењето.<br /><span>Кој прв ќе се сети?</span></p>
       </section>
       <PlayMenu />
+      <CompletedGames />
     </main>
     <footer className="home-footer"><span><Globe2 size={15} aria-hidden="true" /> Цел свет, една буква.</span><span>Создадено за добра дружба <span className="footer-star">✦</span></span></footer>
   </div>;

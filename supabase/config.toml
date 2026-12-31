@@ -1,0 +1,4 @@
+[functions.validate-round]
+# Auth is enforced by the function's dedicated high-entropy scheduler secret.
+# A public/guest key is never sufficient to invoke validation.
+verify_jwt = false

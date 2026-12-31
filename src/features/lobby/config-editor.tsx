@@ -18,6 +18,7 @@ export function ConfigEditor({ value, onChange, disabled = false }: { value: Gam
   }
   return <fieldset className="config-editor" disabled={disabled}><legend className="sr-only">Поставки за играта</legend>
     <div className="config-grid">
+      <div><label htmlFor={`${id}-validation`}>Проверка на одговори</label><select id={`${id}-validation`} value="manual" disabled><option value="manual">Рачна проверка</option></select><p className="field-hint">Споредете ги одговорите и сами доделете поени по секоја рунда.</p></div>
       <fieldset><legend>Број на рунди</legend><div className="choice-row">{[3,5,10,15].map(rounds => <button type="button" key={rounds} aria-pressed={value.rounds === rounds} onClick={() => onChange({ ...value, rounds })}>{rounds}</button>)}</div></fieldset>
       <fieldset><legend>Време по рунда</legend><div className="choice-row">{[30,60,90,120].map(duration => <button type="button" key={duration} aria-pressed={value.duration === duration} onClick={() => onChange({ ...value, duration })}>{duration}<small> сек.</small></button>)}</div></fieldset>
       <fieldset><legend>Режим на игра</legend><div className="choice-row modes"><button type="button" aria-pressed={value.mode === "stop"} onClick={() => onChange({ ...value, mode: "stop" })}>Класичен СТОП</button><button type="button" aria-pressed={value.mode === "timed"} onClick={() => onChange({ ...value, mode: "timed" })}>На време</button></div></fieldset>

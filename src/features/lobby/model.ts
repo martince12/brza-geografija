@@ -1,5 +1,5 @@
 export type GameConfig = { rounds: number; duration: number; mode: "stop" | "timed"; maxPlayers: number; categories: string[] };
-export type Room = { id: string; code: string; host_id: string | null; status: "waiting" | "playing" | "completed" | "closed"; game_phase: "waiting" | "roulette" | "active" | "intermission" | "completed"; current_round: number; next_transition_at: string | null; rounds_count: number; round_duration: number; game_mode: "stop" | "timed"; max_players: number; created_at: string; updated_at: string };
+export type Room = { id: string; match_id?: string; code: string; host_id: string | null; status: "waiting" | "playing" | "completed" | "closed"; validation_mode?: "manual" | "ai"; game_phase: "waiting" | "roulette" | "active" | "intermission" | "review" | "completed"; current_round: number; next_transition_at: string | null; rounds_count: number; round_duration: number; game_mode: "stop" | "timed"; max_players: number; created_at: string; updated_at: string };
 export type Player = { id: string; room_id: string; user_id: string; nickname: string; is_ready: boolean; joined_at: string };
 export type Category = { id: string; room_id: string; name: string; display_order: number; created_at: string };
 export type LobbySnapshot = { room: Room; players: Player[]; categories: Category[] };
@@ -37,6 +37,8 @@ const messages: Record<string, string> = {
   HOST_ONLY: "Само домаќинот може да ги менува поставките.",
   CAPACITY_TOO_SMALL: "Капацитетот не може да биде помал од бројот на играчи во собата.",
   MEMBERSHIP_REQUIRED: "Немаш членство во оваа соба. Приклучи се со кодот за да продолжиш.",
+  PLAY_AGAIN_REQUIRED: "Отвори ги завршените резултати и избери Играј повторно.",
+  MATCH_CHANGED: "Оваа игра веќе има понова игра. Отвори ги најновите резултати или тековната соба.",
   REQUEST_CONFLICT: "Ова барање веќе е обработено. Врати се на почетна и обиди се повторно.",
 };
 export function lobbyError(error: unknown): string {

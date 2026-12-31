@@ -1,6 +1,10 @@
 # Брза Географија
 
-A Macedonian geography party game built with Next.js App Router, strict TypeScript, Tailwind, Framer Motion, Lucide and Supabase. Phase 3 adds ready/autostart, server-authoritative multiplayer rounds, private autosaved answers, STOP/timed modes and game completion. The landing page, guest lobby, audio preferences and solo placeholder remain intact.
+A Macedonian geography party game built with Next.js App Router, strict TypeScript, Tailwind, Framer Motion, Lucide and Supabase. Phase 4.2 makes manual validation the public MVP default: frozen category review, self-only player scoring, confirmations, same-room replay and saved per-match standings. The earlier AI implementation is preserved but unavailable for new public games. The landing page, guest lobby, audio preferences and solo placeholder remain intact.
+
+## Phase 4.2 release setup
+
+Follow [the manual MVP release guide](docs/phase-4.2-release.md) for the exact migration order, pausing only the AI scheduler, Vercel environment/auth setup, tests and hosted acceptance checks. Existing Phase 4.1 projects need the manual-validation migration followed by `202701020001_replay_and_self_scoring.sql`; projects already through the first Phase 4.2 migration need only the latter. The older phase sections below are historical setup references; do not enable the AI scheduler for this release.
 
 ## Connect a Supabase project
 
@@ -30,14 +34,14 @@ Supabase documentation: [SSR clients](https://supabase.com/docs/guides/auth/serv
 - `src/app/lobby/[code]/`: dynamic lobby route; room codes normalize to uppercase.
 - `supabase/migrations/202612280001_multiplayer_lobby.sql`: rooms, players, categories, constraints, indexes, RLS, transactional RPCs and Realtime setup.
 - Anonymous auth is created only for create/join and reused thereafter. Missing lobby sessions require joining again; the lobby does not silently invent a replacement identity. Clearing cookies loses the guest identity.
-- Clients have member-only SELECT access and **no direct table write privileges**. Definer RPCs derive identity from `auth.uid()`, use an empty search path, and explicitly validate permissions and inputs. No client-supplied host or user ID is accepted.
+- Clients have member-only SELECT access and **no direct table write privileges**. Definer RPCs derive identity from `auth.uid()`, use an empty search path, and explicitly validate permissions and inputs. Caller identity always comes from the session; manual score target IDs are checked against participation and self-only permissions.
 - Room-row locks serialize joins, settings edits and leaves. Capacity and duplicate nicknames are enforced in the database; room codes have a unique constraint with collision retries. Creation requests use a stable request UUID to recover an uncertain response without creating a second room.
 - A join retry restores the caller's existing membership before checking capacity/status and never renames another player. Nicknames are trimmed, 2–20 letters/numbers/spaces/underscores/hyphens; uniqueness is case-insensitive within a room. Categories are 1–12 unique names of 2–24 letters/numbers/spaces/hyphens.
 - Only the host may change a waiting room's settings. Capacity cannot shrink below current membership. Settings and category replacement commit atomically. Reads use a single authorized snapshot.
-- Only explicit leave removes membership. The earliest joined remaining player becomes host; ties use player ID. An empty room is marked closed and its host cleared. Closed rooms are retained, cannot be joined, and have no member-readable data.
+- Explicit leave removes membership; starting a replay clears the previous roster and enrolls only players who opt in. The earliest joined remaining player becomes host; ties use player ID. An empty room is marked closed and its host cleared. Closed rooms are retained, cannot be joined, and have no member-readable data.
 - Realtime room UPDATE notifications cover joins/leaves, settings/categories, host and status changes. The client refetches after subscription and every 15 seconds, on focus and network restoration to reconcile missed events. Subscriptions, auth listeners, timers and event handlers are cleaned up.
-- Presence labels are advisory connection indicators, not an identity/security mechanism. Offline or suspended tabs retain seats. Hosts are never transferred merely for disconnecting. There is no automatic abandonment/expiry policy in this phase.
-- Scoring, AI validation, leaderboards and solo play remain deferred.
+- Presence labels are advisory connection indicators, not an identity/security mechanism. Offline or suspended tabs retain seats. During manual review only, a participant can explicitly take over after 90 seconds of host inactivity. There is no automatic abandonment/expiry policy.
+- Phase 4.2 implements manual review and server-authoritative score totals and standings; the earlier automatic validation remains available only for historical AI games. Solo play and advanced statistics remain deferred.
 
 ## Verification
 
@@ -66,7 +70,7 @@ Use a disposable Supabase project for `supabase/tests/lobby_security.sql`. Paste
 8. After applying Phase 3, ready both players to start. Existing members must retain recovery access; new guests must receive GAME_STARTED, and settings edits must fail.
 9. Check 320px/390px mobile and 1366px desktop layouts, dialog keyboard focus, copy-code fallback, independent audio toggles and reduced motion.
 
-Phase 2 was manually verified against Supabase by the project owner. Phase 3 has not been applied or tested against the hosted project. See the Phase 3 verification notes below for the distinction between local SQL testing and hosted integration.
+Phase 2 was manually verified against Supabase by the project owner. Phase 3 was subsequently deployed and manually verified by the project owner. See the Phase 3 verification notes below for the distinction between local SQL testing and hosted integration.
 
 ## Operational follow-up
 
@@ -110,6 +114,80 @@ After approved migration/scheduler setup, verify on Supabase:
 5. Close every browser during an active round. Check Cron transitions in SQL Editor without opening a client; reopen after the deadline and after an intermission. Verify no extended deadlines, repeated letters or duplicate rounds. Repeat across the final round and recover the own-answer summary.
 6. Verify actual private Realtime delivery locks peer UI promptly; disable the socket to verify polling recovery. Check weak-network behavior, mobile keyboard access, 320px layouts, audio preference toggles and announcements on target browsers. An installed Macedonian system voice is platform-dependent.
 
-Hosted Auth, private Realtime delivery, actual pg_cron execution, real concurrent database sessions, and device-specific Macedonian speech remain unverified until this deployment review. No migration has been applied, no commit created and no push performed.
+At the original Phase 3 handoff, hosted Auth/Realtime, pg_cron, concurrent sessions and device-specific speech were unverified. The project owner subsequently deployed and manually tested Phase 3. The Phase 4 deployment status is documented below.
 
 Implementation verification: ESLint, TypeScript and production build passed; all 16 local automated tests passed. A two-profile Chrome integration run used the actual migrations and RPCs in PGlite (fixture Auth and disabled WebSockets), and passed ready/autostart, hidden roulette inputs, matching letters, 320/390/1366px layouts, Enter navigation, autosave/refresh, answer privacy, latest-draft STOP, intermission, timed mode and overdue game completion. Screenshots in the ignored `out/` directory were visually inspected. These results do not substitute for the hosted checks above.
+
+## Phase 4 — Gemini validation and scoring
+
+Phase 3 was deployed and manually tested by the project owner. Phase 4 adds one durable job per completed round, a small Supabase Edge worker, a private knowledge/cache table, transactional scores, own-answer validation during intermission, and final standings after every round is scored. Earlier migrations and the existing `brza-game-tick` scheduler are unchanged.
+
+### Fresh installation, in order
+
+No hosted migrations, function deployments, secret creation, commits or pushes were performed during implementation.
+
+For an already deployed Phase 4 project, use the [Phase 4.1 upgrade guide](docs/phase-4.1-recovery.md) instead of these fresh-install steps.
+
+1. After the Phase 2/3 migrations, apply `supabase/migrations/202612300001_validation_scoring.sql` and then `supabase/migrations/202612310001_validation_reliability.sql`, each once, before deploying the current worker. In SQL Editor run the complete file once as administrator, or use your normal version-controlled migration workflow. Do not rerun earlier migrations. On a transaction error, `ROLLBACK`, fix the cause, and retry the complete new file. The migration creates jobs for existing completed rounds as well as future rounds. Prefer deploying between games. For old rounds, participants are reconstructed from current room membership and saved answers; a departed player who never saved an answer cannot be reconstructed from the old schema.
+2. In Google AI Studio, create/use an API key for a **Free Tier project** and inspect that project's actual model quotas. Set these **Supabase Edge Function secrets** in the dashboard (not Next.js environment variables):
+   - `GEMINI_API_KEY`: your Gemini Developer API key.
+   - `GEMINI_MODEL`: `gemini-3.5-flash-lite` initially.
+   - `VALIDATION_WORKER_SECRET`: a new, random, private token of at least 32 characters; use 32 random bytes encoded as hex. For example, generate one locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`, then store it securely. Never commit the generated value.
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are built-in Edge runtime secrets used only for the worker's trusted RPC calls. They are never included in browser bundles, responses or Gemini requests. Do not add any of these secrets to a `NEXT_PUBLIC_*` variable.
+3. Verify model access without a generation request: call `GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite` with the key in the `x-goog-api-key` header (not in the URL). Confirm `name`, `supportedGenerationMethods` containing `generateContent`, `inputTokenLimit >= 65536` and `outputTokenLimit >= 8192`. This is a manual setup check; the current worker does not make metadata requests on the processing path. An unavailable/unsupported configured model leaves work pending; it does not silently choose another model.
+4. From the repository, using an installed/authenticated Supabase CLI, deploy manually:
+   ```sh
+   supabase functions deploy validate-round --project-ref YOUR_PROJECT_REF
+   ```
+   `supabase/config.toml` sets `verify_jwt = false` **for this function only** because it uses the dedicated `x-worker-secret` header. The handler requires that secret and POST before accessing jobs. Guest JWTs and the public publishable key cannot invoke it. Do not remove the in-function authorization check. No new SDK/runtime dependencies are required.
+5. Enable **pg_net** in Supabase Integrations; keep the existing **pg_cron** integration enabled. In **Vault**, create exactly these named secrets:
+   - `validation_project_url`: `https://YOUR_PROJECT_REF.supabase.co`
+   - `validation_worker_secret`: the identical value stored as `VALIDATION_WORKER_SECRET` above.
+   Run `supabase/setup/validation_scheduler.sql` in SQL Editor as administrator. It checks for eligible jobs every two seconds and invokes Edge only when work is due. Leave `brza-game-tick` running once per second. Check both the cron job and `net._http_response`: successful cron submission alone does not prove the HTTP function ran successfully.
+6. Deploy/restart the Next.js app. Its existing public Supabase URL/key remain the only browser configuration. Complete the hosted checks below before relying on official scores.
+
+Google documents [this model](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite), [model metadata](https://aistudio.google.com/api-reference/models), [structured JSON output](https://aistudio.google.com/docs/structured-output), and [project-specific quotas](https://aistudio.google.com/docs/rate-limits). Supabase documents [scheduled functions and Vault](https://supabase.com/docs/guides/functions/schedule-functions) and [function configuration](https://supabase.com/docs/guides/functions/function-configuration). Model availability is documented, but **access and Free Tier quota for your particular key have not been tested here**. The app cannot disable billing on a Google project: use a Free Tier project and do not enable automatic paid capacity. There is no alternate model, paid-provider fallback, grounding tool, or per-answer API request.
+
+### Phase 4.1 reliability upgrade
+
+**For an existing hosted Phase 4 installation, follow [Phase 4.1 findings, deployment and recovery](docs/phase-4.1-recovery.md).** Apply only the new additive migration, then deploy the worker/app and update the scheduler in the documented order. Do not reapply prior migrations, reset quota counters or blindly retry failed jobs. A fresh installation applies all migrations in filename order before deploying the current worker.
+
+The reproduced duplicate-cache SQL failure, limitations of the historical hosted logs, sanitized diagnostic fields, manual rollout commands and one-job recovery procedure are documented there. The original hosted API_ERROR cannot be attributed without a status/error log.
+
+- PostgreSQL remains authoritative: strict Macedonian normalization, local invalid-answer checks, exact category/answer/rule cache keys, independent JSON objects and exact boolean output IDs. Locally resolvable rounds never call Gemini. Trusted dataset entries override AI cache; valid AI entries expire after 30 days, invalid entries after one hour. Failures are never cached as invalid answers.
+- One grouped request per uncached round; no per-answer calls. Gemini-specific code is isolated in `gemini.ts`. No Jev integration, alternate provider or paid-model fallback. The shorter prompt still rejects spelling mistakes and supports non-geographic/custom categories.
+- Persistent global budgets remain **5 RPM, 250,000 TPM and 20 RPD**, configurable downward in `private.validation_worker_state`. Daily reset is midnight America/Los_Angeles. Reservations now use actual complete JSON UTF-8 bytes plus a bounded output allowance and 512 framing tokens instead of a fixed 72,192 per batch. Small batches receive 512 output tokens; the cap remains 8,192. This is a conservative estimate; logs record actual provider usage when available. No token-count request is added, and uncertain attempts are not refunded.
+- The two-second scheduler invokes Edge only for eligible queued work. Two jobs may hold separate 120-second leases; short database locks atomically enforce aggregate quotas and claims. Model metadata checks are manual setup checks rather than a cold-start request. Validation within the 15-second intermission is a target dependent on provider latency, queue depth and remaining quota, not a guarantee.
+- Successful model decisions are durably staged before scoring, so scoring retries reuse them without new AI calls. Configuration/model/malformed-output failures stop for operator repair. Transient failures retain bounded retries; 429s use shared backoff, and quota waits never mark answers invalid or exhaust retry attempts.
+- Scoring remains invalid/empty **0**, duplicate valid normalized text **5**, unique valid with other valid answers **10**, sole valid **20**. Scores are recomputed transactionally; duplicate completion cannot add points twice. Final standings and tied ranks appear only after all rounds are scored.
+- The completion view explicitly reports stopped/delayed validation, permits returning home, and exposes only the viewer's answers. Home lists the authenticated participant's completed games, even after leaving membership. Failed/final views stop automatic polling; reopening/focus checks recovered results. Keep the same guest session; clearing cookies cannot preserve anonymous identity.
+
+### Optional verified knowledge import
+
+Dataset collection is intentionally deferred. No external dataset was imported and no AI-generated bulk entries were added. If you obtain a verified, openly licensed dataset with correct Macedonian spellings, map records to JSON `{ "category": "…", "answer": "…", "valid": true }` and, as database administrator, call:
+
+```sql
+select private.import_validation_knowledge(
+  '[]'::jsonb,
+  'REPLACE with verified dataset URL, version and license'
+);
+```
+
+Replace the empty array with your reviewed records (up to 10,000 per transaction). Exact duplicates in one batch should be removed first. This imports `dataset` entries with provenance; it does not use AI or validate the licensing/factual quality for you. Both Macedonian and international names correctly written in Macedonian can be imported. Missing entries continue to Gemini. Changing normalization or category semantics requires a new rule version/migration, so old cache entries are not silently reused under new rules.
+
+### Files and verification
+
+New files: `supabase/migrations/202612300001_validation_scoring.sql`; `supabase/functions/validate-round/{index,worker,gemini,validation,rpc,diagnostics}.ts`; `supabase/functions/{deno.d.ts,tsconfig.json}`; `supabase/config.toml`; `supabase/setup/validation_scheduler.sql`; `src/features/game/validation-results.tsx`; `tests/helpers/validation-db.mjs`; `tests/validation-{engine,worker}.test.mjs`. Updated: game snapshot types and rendering, CSS, package scripts, TypeScript exclusions and this README. Phase 2/3 migrations are unchanged.
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+`typecheck` covers both Next.js and the Edge worker. Tests use the actual SQL migrations in local PGlite and mocked Gemini responses; they make no live AI requests. Coverage includes Cyrillic/NFC/whitespace rules, wrong letters, duplicates, all scoring rules, dataset/cache hits and expiry, grouped requests, malformed/incomplete outputs, rate limits/timeouts, daily budget, worker authorization, fenced leases, duplicate execution, idempotent totals, cross-round processing and pending/tied completion. PGlite serializes database operations; hosted multi-connection contention and Edge-runtime behavior still need verification.
+
+After approved deployment, check: unauthorized worker requests return 401; one guest cannot read/modify another's results; duplicate scheduler invocations claim once; an interrupted worker recovers after its lease; malformed/429 responses leave results pending; real `pg_net`/Cron invokes the Edge Function; the configured key/model accepts one small real grouped request; validation can finish during a later round; and final standings appear only after every job is scored, including ties. Check actual device speech/Realtime behavior as in Phase 3. Do not stress-test free-tier quotas with live requests.
+
+Phase 4/4.1 local verification completed: **40 automated tests passed**, ESLint passed, both Next.js and Edge TypeScript checks passed, and the production build passed. A two-profile Chrome test against the actual local PostgreSQL migration and mocked Gemini passed pending/scored intermissions, private own-answer points, duplicate scoring, pending completion with no standings, tied final standings after all jobs, and 320/390/1366px overflow checks. Phase 4.1 browser checks also passed the stopped 1/3-results screen, return-home history, reopening the same completed game, and final results after local recovery. Mobile and desktop screenshots were visually inspected. Auth/Realtime transport was simulated; no live Gemini request or hosted Supabase change was made. With 20 uncached generation batches/day, busy or long games can leave a backlog until a later day; gameplay continues and the UI keeps final results pending.

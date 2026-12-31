@@ -16,7 +16,7 @@ export function useGameAudio(data: GameSnapshot | null, round: Round | undefined
     if (phase === "roulette") { effect = round.round_number === 1 ? "gameStart" : "roulette"; text = round.round_number === 1 ? "Подготви се! Започнува првата рунда!" : "Подготви се!"; }
     else if (phase === "active" && seconds > 0 && seconds <= 5) { key += `:${seconds}`; effect = "countdown"; }
     else if (phase === "active" && seconds > 5) { effect = "reveal"; }
-    else if (phase === "intermission") { effect = round.completion_reason === "stop" ? "stop" : "roundComplete"; text = round.completion_reason === "timeout" ? "Времето истече!" : "Рундата заврши!"; }
+    else if (phase === "intermission" || phase === "review") { effect = round.completion_reason === "stop" ? "stop" : "roundComplete"; text = round.completion_reason === "timeout" ? "Времето истече!" : "Рундата заврши!"; }
     else if (phase === "completed") { effect = "gameComplete"; text = "Играта заврши!"; }
     else return;
     function once(id: string, sound: SoundEffect, announcement: string) {

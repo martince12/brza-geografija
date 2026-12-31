@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { gameError, type GameSnapshot, type ServerClock } from "./model";
-export function useGame(code: string) {
+export function useGame(code: string, matchId?: string) {
   const [data, setData] = useState<GameSnapshot | null>(null);
   const [clock, setClock] = useState<ServerClock>({ serverTime: 0, receivedAt: 0 });
   const [error, setError] = useState("");
@@ -25,17 +25,21 @@ export function useGame(code: string) {
         if (!session.data.session) throw new Error("AUTH_REQUIRED");
         const userId = session.data.session.user.id;
         let current: GameSnapshot | null = null;
+        let completedMatch = matchId;
         refreshRef.current = async () => {
           if (disposed) return;
           if (running) { queued = true; return; }
           running = true;
           const sentAt = performance.now();
           try {
-            const result = await supabase.rpc("get_game", { p_code: code });
+            const result = completedMatch
+              ? await supabase.rpc("get_match", { p_code: code, p_match: completedMatch })
+              : await supabase.rpc("get_game", { p_code: code });
             if (disposed) return;
             if (result.error) throw result.error;
             if (!result.data) throw new Error("MEMBERSHIP_REQUIRED");
             current = result.data;
+            if (current.room.game_phase === 'completed') completedMatch = current.room.match_id;
             const receivedAt = performance.now();
             // NTP-style midpoint estimate; elapsed time then uses a monotonic clock.
             setClock({ serverTime: Date.parse(current.server_now) + (receivedAt - sentAt) / 2, receivedAt });
@@ -50,7 +54,16 @@ export function useGame(code: string) {
         await refreshRef.current();
         if (disposed) return;
         // Polling remains active even if the first snapshot or WebSocket fails.
-        interval = setInterval(() => { void refreshRef.current(); }, 2000);
+        let lastCompletedPoll = 0;
+        interval = setInterval(() => {
+          if (current?.room.status === 'completed') {
+            // Terminal failures need operator recovery, not an endless spinner/poll.
+            if (current.validation?.final || current.validation?.stalled) return;
+            if (Date.now() - lastCompletedPoll < 15000) return;
+            lastCompletedPoll = Date.now();
+          }
+          void refreshRef.current();
+        }, 2000);
         if (current) {
           const snapshot = current as GameSnapshot;
           await supabase.realtime.setAuth(session.data.session.access_token);
@@ -80,6 +93,6 @@ export function useGame(code: string) {
       window.removeEventListener("online", recover); window.removeEventListener("focus", recover); window.removeEventListener("offline", offline);
       if (channel) void getBrowserClient().removeChannel(channel);
     };
-  }, [code, attempt]);
+  }, [code, matchId, attempt]);
   return { data, clock, error, connected, refresh, retry };
 }
